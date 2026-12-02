@@ -1,0 +1,27 @@
+# vCenter Change Audit
+#   docker compose up -d --build      then open http://<host>:8080 and create the administrator account.
+# Everything else (vCenters, accounts, email, reports, SAML) is configured in the app under Settings.
+# .env and config/config.yaml are optional (see .env.example and config/config.example.yaml).
+name: vcenter-change-audit
+
+services:
+  vcenter-change-audit:
+    build: .
+    image: vcenter-change-audit:1.0.0
+    container_name: vcenter-change-audit
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false          # optional (requires Docker Compose v2.24+)
+    ports:
+      - "8080:8080"              # behind an HTTPS reverse proxy use "127.0.0.1:8080:8080"
+    volumes:
+      - ./config:/config:ro      # optional config.yaml; app settings take precedence
+      - ./branding:/branding:ro  # optional logo (or upload it in Settings → General)
+      - data:/data               # SQLite database, encryption key, trusted CAs, uploaded logo
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  data:

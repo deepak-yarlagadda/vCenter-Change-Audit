@@ -1,0 +1,100 @@
+# vCenter Change Audit - optional configuration file
+# Everything here can also be set in the app (Settings); values saved in the app take precedence.
+# Mounted into the container at /config/config.yaml. Secrets come from env vars / Docker secrets (see .env.example).
+
+app:
+  title: vCenter Change Audit
+  org_name: ""                             # optional, shown in the header (e.g. "Example Corp IT")
+  accent_color: "#1F4E79"                # brand color for header, buttons and reports
+  timezone: America/Los_Angeles
+  base_url: https://vcaudit.example.com   # used for the "Open live dashboard" button in emails
+  retention_days: 365                      # 1 year; events older than this are purged daily from the local DB
+
+# Settings shared by every vCenter (each entry below can override any of these keys)
+vcenter_defaults:
+  port: 443
+  username_env: VCENTER_USER             # one read-only service account for all vCenters...
+  password_env: VCENTER_PASSWORD
+  verify_ssl: true                       # add your internal CA to ./certs, or set false (not recommended)
+
+# One entry per vCenter. "name" is the unique ID used in filters, URLs (?vcenter=...) and the API.
+vcenters:
+  - name: vcsa-prod
+    host: vcsa-prod.example.com
+    label: Production                    # shown on the dashboard filter chips / emails
+    site: Datacenter East
+  - name: vcsa-research
+    host: vcsa-research.example.com
+    label: Research
+    site: Datacenter West
+  - name: vcsa-dev
+    host: vcsa-dev.example.com
+    label: Dev / Test
+    site: Datacenter East
+    username_env: VCENTER_DEV_USER       # ...or override credentials for a specific vCenter
+    password_env: VCENTER_DEV_PASSWORD
+  # - name: vcsa-dr
+  #   host: vcsa-dr.example.com
+  #   label: Disaster Recovery
+  #   enabled: false                     # keep history, stop polling
+
+collection:
+  max_parallel: 4          # vCenters polled at the same time
+  interval_minutes: 15     # incremental poll; also refreshes the VM inventory cache used for "before delete" configs
+  backfill_days: 30        # first run looks back this far (vCenter keeps 30 days of events by default)
+  overlap_minutes: 10
+  include_system_events: false
+  include_non_hardware_reconfig: false
+  exclude_users:           # wildcards, case-insensitive
+    - "VSPHERE.LOCAL\\vpxd-extension-*"
+    - "VSPHERE.LOCAL\\vsphere-webclient-*"
+    - "VSPHERE.LOCAL\\vmware-vsm-*"
+    - "VSPHERE.LOCAL\\vsan-health-*"
+    - "VSPHERE.LOCAL\\vlcm-*"
+    - "VSPHERE.LOCAL\\wcp-*"
+    - "VSPHERE.LOCAL\\eam-*"
+    - "VSPHERE.LOCAL\\hms-*"
+    - "com.vmware.*"
+    # - "CORP\\svc-backup*"     # backup / automation service accounts
+  include_users: []        # e.g. ["CORP\\*"] to report only domain admins
+
+reports:                   # cron is evaluated in app.timezone; omit 'vcenters' to include all
+  - name: Daily
+    cron: "0 7 * * *"
+    window: 24h
+    to: [vmware-team@example.com]
+    send_when_empty: true
+  - name: Weekly
+    cron: "0 7 * * mon"
+    window: 7d
+    to: [vmware-team@example.com, it-managers@example.com]
+    send_when_empty: true
+  - name: Research weekly                # scoped report: only these vCenters (names from the list above)
+    cron: "0 8 * * mon"
+    window: 7d
+    vcenters: [vcsa-research]
+    to: [research-admins@example.com]
+
+smtp:
+  host: smtp.example.com
+  port: 25
+  starttls: false
+  ssl: false
+  username_env: SMTP_USER  # leave unset for an unauthenticated relay
+  password_env: SMTP_PASSWORD
+  from: vcenter-audit@example.com
+
+auth:
+  # none   : open (use only on a protected network); POST actions need AUDIT_API_TOKEN if set
+  # basic  : HTTP basic auth with AUDIT_BASIC_USER / AUDIT_BASIC_PASSWORD
+  # header : trust a header set by an SSO reverse proxy (e.g. Apache + mod_shib / SAML) — do NOT expose port 8080 directly
+  mode: basic
+  header: X-Remote-User
+  api_token_env: AUDIT_API_TOKEN   # Bearer token for scripts and integrations
+  # Who may add / edit / remove vCenters on the dashboard "vCenters" page:
+  #   basic  -> the dashboard login (AUDIT_BASIC_USER)
+  #   header -> only the SSO users listed here
+  #   none   -> nobody (API token only)
+  admin_users: []                  # e.g. ["admin@example.com"]
+
+max_rows_in_email: 300

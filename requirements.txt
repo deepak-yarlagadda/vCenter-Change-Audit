@@ -1,0 +1,14 @@
+pyvmomi==9.0.0.0
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+APScheduler==3.11.3
+Jinja2==3.1.6
+PyYAML==6.0.3
+pydantic==2.14.3
+tzdata==2026.5
+openpyxl==3.1.5
+reportlab==5.1.0
+cryptography==50.0.2
+python3-saml==1.16.0
+xmlsec==1.3.18
+lxml==6.1.3
